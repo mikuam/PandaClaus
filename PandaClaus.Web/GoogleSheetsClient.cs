@@ -346,12 +346,13 @@ public class GoogleSheetsClient
         await updateRequest.ExecuteAsync();
     }
 
-    public async Task CreatePackages(string letterNumber, IEnumerable<Gabaryt> sizes)
+    public async Task CreatePackages(Letter letter, IEnumerable<Gabaryt> sizes)
     {
+        var letterNumber = letter.Number;
         var packages = await FetchPackages();
-        
+
         // Find existing packages for this letter
-        var existingPackages = packages.Where(p => p.LetterNumber == letterNumber).OrderBy(p => p.PackageNumber).ToList();
+        var existingPackages = packages.Where(p => p.BelongsTo(letter)).OrderBy(p => p.PackageNumber).ToList();
         
         var sizesList = sizes.ToList();
         var packageIndex = 0;
@@ -373,10 +374,11 @@ public class GoogleSheetsClient
                 rowNumber = packages.Count + 2 + (packageIndex - existingPackages.Count - 1);
             }
 
-            var range = $"{_packageSheetName}!A{rowNumber}:F{rowNumber}";
+            var range = $"{_packageSheetName}!A{rowNumber}:G{rowNumber}";
 
             var valuesToUpdate = new List<object>
             {
+                letter.Hash,
                 letterNumber,
                 packageIndex,
                 sizesList.Count,
@@ -394,9 +396,49 @@ public class GoogleSheetsClient
         }
     }
 
+    public async Task<List<Package>> CreateSinglePackages(IEnumerable<Letter> letters, Gabaryt size, DateTime? dateExported = null)
+    {
+        var packages = letters.Select(l => new Package
+        {
+            LetterHash = l.Hash,
+            LetterNumber = l.Number,
+            PackageNumber = 1,
+            TotalPackages = 1,
+            Size = size,
+            PackageId = $"Panda{DateTime.Now.Year}-{l.Number}-1",
+            DateExported = dateExported
+        }).ToList();
+
+        if (packages.Count == 0)
+        {
+            return packages;
+        }
+
+        var valueRange = new ValueRange
+        {
+            Values = packages
+                .Select(p => (IList<object>)new List<object>
+                {
+                    p.LetterHash,
+                    p.LetterNumber,
+                    p.PackageNumber,
+                    p.TotalPackages,
+                    p.Size.ToString(),
+                    p.PackageId,
+                    p.DateExported?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty
+                })
+                .ToList()
+        };
+        var appendRequest = _sheetsService.Spreadsheets.Values.Append(valueRange, _spreadsheetId, $"{_packageSheetName}!A:G");
+        appendRequest.ValueInputOption = AppendRequest.ValueInputOptionEnum.USERENTERED;
+        await appendRequest.ExecuteAsync();
+
+        return packages;
+    }
+
     public async Task<List<Package>> FetchPackages()
     {
-        var range = $"{_packageSheetName}!A:F";
+        var range = $"{_packageSheetName}!A:G";
         var request = _sheetsService.Spreadsheets.Values.Get(_spreadsheetId, range);
         var response = await request.ExecuteAsync();
         return MapToPackages(response.Values);
@@ -404,7 +446,7 @@ public class GoogleSheetsClient
 
     public async Task UpdatePackageDateExported(int rowNumber, DateTime dateExported)
     {
-        var range = $"{_packageSheetName}!F{rowNumber}:F{rowNumber}";
+        var range = $"{_packageSheetName}!G{rowNumber}:G{rowNumber}";
 
         var valuesToUpdate = new List<object>
         {
@@ -419,29 +461,54 @@ public class GoogleSheetsClient
         await updateRequest.ExecuteAsync();
     }
 
+    public async Task UpdatePackagesDateExported(IEnumerable<int> rowNumbers, DateTime dateExported)
+    {
+        var value = dateExported.ToString("yyyy-MM-dd HH:mm:ss");
+        var data = rowNumbers
+            .Select(rowNumber => new ValueRange
+            {
+                Range = $"{_packageSheetName}!G{rowNumber}:G{rowNumber}",
+                Values = new List<IList<object>> { new List<object> { value } }
+            })
+            .ToList();
+
+        if (data.Count == 0)
+        {
+            return;
+        }
+
+        var batchRequest = new BatchUpdateValuesRequest
+        {
+            ValueInputOption = "USER_ENTERED",
+            Data = data
+        };
+        await _sheetsService.Spreadsheets.Values.BatchUpdate(batchRequest, _spreadsheetId).ExecuteAsync();
+    }
+
     private List<Package> MapToPackages(IList<IList<object>> values)
     {
         var packages = new List<Package>();
-        var rowNumber = 2;
+        var rowNumber = 1;
         foreach (var row in values.Skip(1))
         {
-            if (row.Count < 5)
+            rowNumber++;
+            if (row.Count < 6)
                 continue;
 
             var package = new Package
             {
                 RowNumber = rowNumber,
-                LetterNumber = row[0].ToString() ?? string.Empty,
-                PackageNumber = string.IsNullOrWhiteSpace(row[1].ToString()) ? 0 : int.Parse(row[1].ToString()!),
-                TotalPackages = string.IsNullOrWhiteSpace(row[2].ToString()) ? 0 : int.Parse(row[2].ToString()!),
-                Size = string.IsNullOrWhiteSpace(row[3].ToString()) ? Gabaryt.A : Enum.Parse<Gabaryt>(row[3].ToString()!, true),
-                PackageId = string.IsNullOrWhiteSpace(row[4].ToString()) ? string.Empty : row[4].ToString()!,
-                DateExported = row.Count > 5 && !string.IsNullOrWhiteSpace(row[5].ToString())
-                    ? DateTime.Parse(row[5].ToString()!)
+                LetterHash = row[0].ToString() ?? string.Empty,
+                LetterNumber = row[1].ToString() ?? string.Empty,
+                PackageNumber = string.IsNullOrWhiteSpace(row[2].ToString()) ? 0 : int.Parse(row[2].ToString()!),
+                TotalPackages = string.IsNullOrWhiteSpace(row[3].ToString()) ? 0 : int.Parse(row[3].ToString()!),
+                Size = string.IsNullOrWhiteSpace(row[4].ToString()) ? Gabaryt.A : Enum.Parse<Gabaryt>(row[4].ToString()!, true),
+                PackageId = string.IsNullOrWhiteSpace(row[5].ToString()) ? string.Empty : row[5].ToString()!,
+                DateExported = row.Count > 6 && !string.IsNullOrWhiteSpace(row[6].ToString())
+                    ? DateTime.Parse(row[6].ToString()!)
                     : null
             };
 
-            rowNumber++;
             packages.Add(package);
         }
         return packages;

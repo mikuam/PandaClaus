@@ -86,6 +86,47 @@ public class AdminModel : BasePageModel
         return RedirectToPage("./Index");
     }
 
+    public async Task<IActionResult> OnPostExportAllAsync()
+    {
+        if (!IsAdmin)
+        {
+            return RedirectToPage("./Index");
+        }
+
+        var letters = (await _client.FetchLetters()).Where(l => !l.IsDeleted).ToList();
+        var packages = await _client.FetchPackages();
+
+        var exportDate = DateTime.Now;
+        var lettersWithoutPackages = letters.Where(l => !packages.Any(p => p.BelongsTo(l))).ToList();
+        packages.AddRange(await _client.CreateSinglePackages(lettersWithoutPackages, Gabaryt.C, exportDate));
+
+        var lettersWithPackages = letters.ToDictionary(l => l, l => packages.Where(p => p.BelongsTo(l)));
+        var exportedCount = lettersWithPackages.Values.Sum(p => p.Count());
+
+        if (exportedCount == 0)
+        {
+            TempData["ErrorMessage"] = "Brak paczek do wyeksportowania.";
+            return RedirectToPage("./Admin");
+        }
+
+        var csvExport = _csvExporter.Export(lettersWithPackages);
+
+        var fileName = $"all_packages_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
+        var tempPath = Path.Combine(Path.GetTempPath(), fileName);
+        await System.IO.File.WriteAllTextAsync(tempPath, csvExport);
+
+        var rowsToMark = lettersWithPackages.Values
+            .SelectMany(p => p)
+            .Where(p => p.DateExported == null)
+            .Select(p => p.RowNumber);
+        await _client.UpdatePackagesDateExported(rowsToMark, exportDate);
+
+        TempData["SuccessMessage"] = $"Pomyślnie wyeksportowano {exportedCount} paczek. Utworzono {lettersWithoutPackages.Count} brakujących paczek (gabaryt C). Data eksportu: {exportDate:yyyy-MM-dd HH:mm:ss}. Statusy listów nie zostały zmienione.";
+        TempData["DownloadFileName"] = fileName;
+
+        return RedirectToPage("./Admin");
+    }
+
     public async Task<IActionResult> OnPostSendToInPostAsync(string inpostLetterNumbers)
     {
         if (string.IsNullOrWhiteSpace(inpostLetterNumbers))
@@ -165,8 +206,7 @@ public class AdminModel : BasePageModel
 
     private async Task<IActionResult> GenerateFileAndUpdateStatus(IEnumerable<Letter> letters)
     {
-        var letterNumbers = letters.Select(l => l.Number).ToList();
-        var packages = (await _client.FetchPackages()).Where(p => letterNumbers.Contains(p.LetterNumber));
+        var packages = (await _client.FetchPackages()).Where(p => letters.Any(l => p.BelongsTo(l)));
 
         var alreadySentPackages = packages.Where(p => p.DateExported != null).ToList();
         var packagesToExport = packages.Where(p => p.DateExported == null).ToList();
@@ -177,7 +217,7 @@ public class AdminModel : BasePageModel
             return RedirectToPage("./Admin");
         }
 
-        var lettersWithPackages = letters.ToDictionary(l => l, l => packagesToExport.Where(p => p.LetterNumber == l.Number));
+        var lettersWithPackages = letters.ToDictionary(l => l, l => packagesToExport.Where(p => p.BelongsTo(l)));
         var csvExport = _csvExporter.Export(lettersWithPackages);
 
         // Update letter status
@@ -230,10 +270,9 @@ public class AdminModel : BasePageModel
             return RedirectToPage("./Index");
         }
 
-        var letterNumbers = letters.Select(l => l.Number).ToList();
-        var packages = (await _client.FetchPackages()).Where(p => letterNumbers.Contains(p.LetterNumber));
+        var packages = (await _client.FetchPackages()).Where(p => letters.Any(l => p.BelongsTo(l)));
 
-        var lettersWithPackages = letters.ToDictionary(l => l, l => packages.Where(p => p.LetterNumber == l.Number));
+        var lettersWithPackages = letters.ToDictionary(l => l, l => packages.Where(p => p.BelongsTo(l)));
 
         try
         {
