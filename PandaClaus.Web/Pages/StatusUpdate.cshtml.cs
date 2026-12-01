@@ -89,7 +89,7 @@ public class StatusUpdateModel : BasePageModel
             var package2Size = GetPackageSize("package2Size");
             var package3Size = GetPackageSize("package3Size");
             var packages = new List<Gabaryt> { package1Size, package2Size, package3Size }.Where(p => p != Gabaryt.None);
-            await _client.CreatePackages(Letter.Number, packages);
+            await _client.CreatePackages(Letter, packages);
         }
 
         return RedirectToPage("./StatusUpdate", new { hash, message = "Status zaktualizowany pomyślnie" });
