@@ -97,7 +97,7 @@ public class AdminModel : BasePageModel
         var packages = await _client.FetchPackages();
 
         var exportDate = DateTime.Now;
-        var lettersWithoutPackages = letters.Where(l => !packages.Any(p => p.BelongsTo(l))).ToList();
+        var lettersWithoutPackages = letters.Where(l => l.IsAssigned && !packages.Any(p => p.BelongsTo(l))).ToList();
         packages.AddRange(await _client.CreateSinglePackages(lettersWithoutPackages, Gabaryt.C, exportDate));
 
         var lettersWithPackages = letters.ToDictionary(l => l, l => packages.Where(p => p.BelongsTo(l)));
