@@ -128,6 +128,22 @@
 
 @section Scripts {
     <script>
+        document.querySelectorAll('form').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                const submitter = e.submitter;
+                setTimeout(function () {
+                    document.querySelectorAll('button').forEach(b => b.disabled = true);
+                    if (submitter) {
+                        submitter.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Zapisywanie...';
+                    }
+                }, 0);
+            });
+        });
+
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) window.location.reload();
+        });
+
         (function () {
             const container = document.getElementById('packages');
             const addButton = document.getElementById('addPackage');
