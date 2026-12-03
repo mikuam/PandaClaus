@@ -32,18 +32,14 @@ public class CombinedStatusTests
         var context = new DefaultHttpContext();
         context.Request.Form = new FormCollection(new Dictionary<string, StringValues>
         {
-            ["package1Size"] = "A",
-            ["package2Size"] = "",
-            ["package3Size"] = ""
+            ["PackageSizes"] = new StringValues(["A", "", "None", "C"])
         });
-        var page = new StatusUpdateModel(null!, null!)
+        var page = new StatusUpdateModel(null!, null!, null!)
         {
-            PageContext = new PageContext { HttpContext = context },
-            Package1Size = Gabaryt.A
+            PageContext = new PageContext { HttpContext = context }
         };
-        var getSize = typeof(StatusUpdateModel).GetMethod("GetPackageSize", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        Assert.AreEqual(Gabaryt.A, getSize.Invoke(page, ["package1Size"]));
-        Assert.AreEqual(Gabaryt.None, getSize.Invoke(page, ["package2Size"]));
-        Assert.AreEqual(Gabaryt.None, getSize.Invoke(page, ["package3Size"]));
+        var getSizes = typeof(StatusUpdateModel).GetMethod("GetPackageSizes", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var sizes = (List<Gabaryt>)getSizes.Invoke(page, null)!;
+        CollectionAssert.AreEqual(new List<Gabaryt> { Gabaryt.A, Gabaryt.C }, sizes);
     }
 }

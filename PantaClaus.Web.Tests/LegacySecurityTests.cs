@@ -38,7 +38,7 @@ public class LegacySecurityTests
     [TestMethod]
     public async Task AnonymousStatusReadAndWritesAreDeniedBeforeSheetsAccess()
     {
-        var page = new StatusUpdateModel(UnreachableSheets(), null!)
+        var page = new StatusUpdateModel(UnreachableSheets(), null!, null!)
         {
             PageContext = new PageContext { HttpContext = Context() }
         };

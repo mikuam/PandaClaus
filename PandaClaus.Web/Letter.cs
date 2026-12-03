@@ -38,4 +38,6 @@ public class Letter
     public string AssignedToInfo { get; set; } = string.Empty;
     public string Uwagi { get; set; } = string.Empty;
     public LetterStatus Status { get; set; } = LetterStatus.NIE_WIADOMO;
+    public LetterData Data { get; set; } = new();
+    public List<string> SupportImageUrls { get; set; } = new();
 }

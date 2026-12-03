@@ -1,45 +1,36 @@
-﻿@page
+@page
 @using PandaClaus.Web.Core
 @model StatusUpdateModel
 @{
     ViewData["Title"] = "Zmień status";
 }
 
-<div class="container-xxl bg-white p-0">
-    <div class="container-xxl py-5">
-        <div class="container">
-            <div class="row g-5 align-items-center">
-                <h1>@Request.Query["message"]</h1>
+<div class="container py-3" style="max-width: 600px;">
+    @if (!string.IsNullOrWhiteSpace(Request.Query["message"]))
+    {
+        <div class="alert alert-info alert-dismissible fade show py-2" role="alert">
+            @Request.Query["message"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Zamknij"></button>
+        </div>
+    }
 
-                @if (Model.Letter == null)
-                {
-                    <h2>Podaj numer listu</h2>
-                    <div class="col-lg-12 mb-3 text-center">
-                        <form method="post">
-                            <input type="text" name="letterNumber" class="form-control d-inline-block w-50 mx-2" placeholder="Podaj numer listu" />
-                            <button type="submit" class="btn btn-primary" asp-page-handler="setLetterNumber">Szukaj</button>
-                        </form>
-                    </div>
-                }
-                else
-                {
-                    <h1 class="mb-4">@Model.Letter.ChildName<span>, </span>@Model.Letter.ChildAge.FormatAsAge()</h1>
+    @if (Model.Letter == null)
+    {
+        <form method="post">
+            <div class="input-group">
+                <input type="text" name="letterNumber" class="form-control" placeholder="Numer listu" inputmode="numeric" autofocus />
+                <button type="submit" class="btn btn-primary" asp-page-handler="setLetterNumber">Szukaj</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">@Model.Letter.ChildName, @Model.Letter.ChildAge.FormatAsAge() <span class="text-muted">· #@Model.Letter.Number</span></h5>
+            <span class="badge bg-success">@StatusHelper.GetStatusDescription(Model.Letter.Status)</span>
+        </div>
 
-                    <h2>Numer listu: @Model.Letter.Number</h2>
-                    <h2>Status: @StatusHelper.GetStatusDescription(@Model.Letter?.Status ?? LetterStatus.NIE_WIADOMO)</h2>
-
-                    <div>
-                        <ul class="list-group">
-                            <li class="list-group-item @(Model.Letter.Status == LetterStatus.NIE_WIADOMO ? "list-group-item-success" : "list-group-item-light")">@StatusHelper.GetStatusDescription(LetterStatus.NIE_WIADOMO)</li>
-                            <li class="list-group-item @(Model.Letter.Status == LetterStatus.DOSTARCZONE ? "list-group-item-success" : "list-group-item-light")">@StatusHelper.GetStatusDescription(LetterStatus.DOSTARCZONE)</li>
-                            <li class="list-group-item @(Model.Letter.Status == LetterStatus.W_TRAKCIE_SPRAWDZANIA ? "list-group-item-success" : "list-group-item-light")">@StatusHelper.GetStatusDescription(LetterStatus.W_TRAKCIE_SPRAWDZANIA)</li>
-                            <li class="list-group-item @(Model.Letter.Status == LetterStatus.ODLOZONE ? "list-group-item-success" : "list-group-item-light")">@StatusHelper.GetStatusDescription(LetterStatus.ODLOZONE)</li>
-                            <li class="list-group-item @(Model.Letter.Status == LetterStatus.SPAKOWANE ? "list-group-item-success" : "list-group-item-light")">@StatusHelper.GetStatusDescription(LetterStatus.SPAKOWANE)</li>
-                            <li class="list-group-item @(Model.Letter.Status == LetterStatus.ZAADRESOWANE ? "list-group-item-success" : "list-group-item-light")">@StatusHelper.GetStatusDescription(LetterStatus.ZAADRESOWANE)</li>
-                        </ul>
-                    </div>
-
-                    <form method="post">
+                    <form method="post" enctype="multipart/form-data">
                         <input type="hidden" name="hash" value="@Model.Letter.Hash" />
 
                         <div class="mb-4">
@@ -47,54 +38,118 @@
                             <textarea rows="3" class="form-control" id="uwagi" name="uwagi">@Model.Letter.Uwagi</textarea>
                         </div>
 
-                        <div class="mb-3">
-                            <p class="text-muted">Gabaryty paczek - wymagane przy zmianie statusu na: Paczki sprawdzone i spakowane</p>
-                            <div class="mb-3">
-                                <label for="package1Size" class="form-label">Paczka 1 - gabaryt</label>
-                                <select id="package1Size" name="package1Size" class="form-select" asp-for="@Model.Package1Size">
-                                    <option value="None" selected>Wybierz gabaryt</option>
-                                    <option value="A">A (8 × 38 × 64 cm, max 25kg)</option>
-                                    <option value="B">B (19 × 38 × 64 cm, max 25 kg)</option>
-                                    <option value="C">C (41 × 38 × 64 cm, max 25kg)</option>
-                                    <option value="D">D (80 x 50 x 50 cm, max 25kg)</option>
-                                    <option value="N">N - niestandardowy (wpisz w Uwagach dlaczego)</option>
-                                </select>
+                        <h6 class="border-bottom pb-1 mb-2">Paczki</h6>
+                        <div class="mb-4">
+                            <p class="text-muted small">Gabaryty paczek - kliknij "+", aby dodać paczkę</p>
+                            @{
+                                var sizeOptions = new (Gabaryt Value, string Text)[]
+                                {
+                                    (Gabaryt.A, "A (8 × 38 × 64 cm, max 25kg)"),
+                                    (Gabaryt.B, "B (19 × 38 × 64 cm, max 25 kg)"),
+                                    (Gabaryt.C, "C (41 × 38 × 64 cm, max 25kg)"),
+                                    (Gabaryt.D, "D (80 x 50 x 50 cm, max 25kg)"),
+                                    (Gabaryt.N, "N - niestandardowy (wpisz w Uwagach dlaczego)")
+                                };
+                            }
+                            <div id="packages">
+                                @for (var i = 0; i < Model.PackageSizes.Count; i++)
+                                {
+                                    var current = Model.PackageSizes[i];
+                                    <div class="mb-3 package-row">
+                                        <label class="form-label">Paczka <span class="package-number">@(i + 1)</span> - gabaryt</label>
+                                        <div class="d-flex gap-2">
+                                            <select name="PackageSizes" class="form-select">
+                                                <option value="None">Wybierz gabaryt</option>
+                                                @foreach (var option in sizeOptions)
+                                                {
+                                                    <option value="@option.Value" selected="@(option.Value == current)">@option.Text</option>
+                                                }
+                                            </select>
+                                            <button type="button" class="btn btn-outline-danger remove-package">−</button>
+                                        </div>
+                                    </div>
+                                }
                             </div>
-                            <div class="mb-3">
-                                <label for="package2Size" class="form-label">Paczka 2 - gabaryt (opcjonalnie)</label>
-                                <select id="package2Size" name="package2Size" class="form-select" asp-for="@Model.Package2Size">
-                                    <option value="None">Wybierz gabaryt</option>
-                                    <option value="A">A (8 × 38 × 64 cm, max 25kg)</option>
-                                    <option value="B">B (19 × 38 × 64 cm, max 25 kg)</option>
-                                    <option value="C">C (41 × 38 × 64 cm, max 25kg)</option>
-                                    <option value="D">D (80 x 50 x 50 cm, max 25kg)</option>
-                                    <option value="N">N - niestandardowy (wpisz w Uwagach dlaczego)</option>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="package3Size" class="form-label">Paczka 3 - gabaryt (opcjonalnie)</label>
-                                <select id="package3Size" name="package3Size" class="form-select" asp-for="@Model.Package3Size">
-                                    <option value="None">Wybierz gabaryt</option>
-                                    <option value="A">A (8 × 38 × 64 cm, max 25kg)</option>
-                                    <option value="B">B (19 × 38 × 64 cm, max 25 kg)</option>
-                                    <option value="C">C (41 × 38 × 64 cm, max 25kg)</option>
-                                    <option value="D">D (80 x 50 x 50 cm, max 25kg)</option>
-                                    <option value="N">N - niestandardowy (wpisz w Uwagach dlaczego)</option>
-                                </select>
-                            </div>
+                            <button type="button" id="addPackage" class="btn btn-outline-secondary">+ Dodaj paczkę</button>
+                            <template id="packageTemplate">
+                                <div class="mb-3 package-row">
+                                    <label class="form-label">Paczka <span class="package-number"></span> - gabaryt</label>
+                                    <div class="d-flex gap-2">
+                                        <select name="PackageSizes" class="form-select">
+                                            <option value="None" selected>Wybierz gabaryt</option>
+                                            <option value="A">A (8 × 38 × 64 cm, max 25kg)</option>
+                                            <option value="B">B (19 × 38 × 64 cm, max 25 kg)</option>
+                                            <option value="C">C (41 × 38 × 64 cm, max 25kg)</option>
+                                            <option value="D">D (80 x 50 x 50 cm, max 25kg)</option>
+                                            <option value="N">N - niestandardowy (wpisz w Uwagach dlaczego)</option>
+                                        </select>
+                                        <button type="button" class="btn btn-outline-danger remove-package">−</button>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
 
-                        <div class="d-flex flex-wrap gap-2">
+                        <h6 class="border-bottom pb-1 mb-2">Zdjęcia</h6>
+                        <div class="mb-4">
+                            @if (Model.Letter.Data.SupportImageIds.Count > 0)
+                            {
+                                <div class="row row-cols-3 g-2 mb-2">
+                                    @for (var i = 0; i < Model.Letter.Data.SupportImageIds.Count; i++)
+                                    {
+                                        var imageId = Model.Letter.Data.SupportImageIds[i];
+                                        var imageUrl = Model.Letter.SupportImageUrls[i];
+                                        <div class="col">
+                                            <a href="@imageUrl" target="_blank">
+                                                <img src="@(imageUrl)_thumbnail.jpg" class="img-fluid rounded" alt="Zdjęcie @(i + 1)" loading="lazy" />
+                                            </a>
+                                            <div class="form-check small">
+                                                <input class="form-check-input" type="checkbox" name="RemoveSupportImageIds" value="@imageId" id="remove-@i" />
+                                                <label class="form-check-label" for="remove-@i">Usuń</label>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            <input type="file" name="SupportImages" class="form-control form-control-sm" accept="image/*" multiple />
+                        </div>
+
+                        <div class="row row-cols-2 g-2">
                             @foreach (var status in Enum.GetValues<LetterStatus>())
                             {
                                 var isCurrent = status == Model.Letter.Status;
-                                <button type="submit" class="btn @(isCurrent ? "btn-success" : "btn-outline-primary")" asp-page-handler="setStatus" asp-route-status="@status">@(isCurrent ? "Zapisz status" : "Zmień status na"): @StatusHelper.GetStatusDescription(status)</button>
+                                <div class="col">
+                                    <button type="submit" class="btn btn-sm w-100 h-100 @(isCurrent ? "btn-success" : "btn-outline-primary")" asp-page-handler="setStatus" asp-route-status="@status">@(isCurrent ? "Zapisz: " : "")@StatusHelper.GetStatusDescription(status)</button>
+                                </div>
                             }
                         </div>
                     </form>
-                }
-            </div>
-
-        </div>
-    </div>
+    }
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const container = document.getElementById('packages');
+            const addButton = document.getElementById('addPackage');
+            const template = document.getElementById('packageTemplate');
+            if (!container || !addButton || !template) return;
+
+            function renumber() {
+                container.querySelectorAll('.package-row .package-number').forEach((el, i) => el.textContent = i + 1);
+            }
+
+            container.addEventListener('click', function (e) {
+                const removeButton = e.target.closest('.remove-package');
+                if (!removeButton) return;
+                removeButton.closest('.package-row').remove();
+                renumber();
+            });
+
+            addButton.addEventListener('click', function () {
+                const row = template.content.firstElementChild.cloneNode(true);
+                container.appendChild(row);
+                renumber();
+            });
+        })();
+    </script>
+}

@@ -7,33 +7,44 @@ public class StatusUpdateModel : BasePageModel
 {
     private readonly GoogleSheetsClient _client;
     private readonly EmailSender _emailSender;
+    private readonly BlobClient _blobClient;
 
     [BindProperty]
     public Letter Letter { get; set; }
 
     [BindProperty]
-    public Gabaryt Package1Size { get; set; }
+    public List<Gabaryt> PackageSizes { get; set; } = new();
 
     [BindProperty]
-    public Gabaryt Package2Size { get; set; }
+    public List<IFormFile> SupportImages { get; set; } = new();
 
     [BindProperty]
-    public Gabaryt Package3Size { get; set; }
+    public List<string> RemoveSupportImageIds { get; set; } = new();
 
-    public StatusUpdateModel(GoogleSheetsClient client, EmailSender emailSender)
+    public StatusUpdateModel(GoogleSheetsClient client, EmailSender emailSender, BlobClient blobClient)
     {
         _emailSender = emailSender;
         _client = client;
+        _blobClient = blobClient;
     }
 
     public async Task<IActionResult> OnGetAsync()
     {
         Response.Headers.CacheControl = "private, no-store";
         if (!IsAdmin) return RedirectToPage("./Index");
+
         var hash = Request.Query["hash"].ToString();
         if (!string.IsNullOrWhiteSpace(hash))
         {
             Letter = await _client.FetchLetterByHashAsync(hash);
+            if (Letter != null)
+            {
+                PackageSizes = (await _client.FetchPackages())
+                    .Where(p => p.BelongsTo(Letter))
+                    .OrderBy(p => p.PackageNumber)
+                    .Select(p => p.Size)
+                    .ToList();
+            }
         }
         return Page();
     }
@@ -67,10 +78,7 @@ public class StatusUpdateModel : BasePageModel
         Letter = await _client.FetchLetterByHashAsync(hash);
         if (Letter == null) return NotFound();
         var uwagi = Request.Form["uwagi"].ToString();
-        if (status == LetterStatus.SPAKOWANE && GetPackageSize("package1Size") == Gabaryt.None)
-        {
-            return RedirectToPage("./StatusUpdate", new { hash, message = "Podaj gabaryt co najmniej pierwszej paczki" });
-        }
+        var packages = GetPackageSizes();
         var previousStatus = Letter.Status;
         await _client.UpdateStatus(hash, status, uwagi);
         if (status == LetterStatus.DOSTARCZONE)
@@ -83,22 +91,37 @@ public class StatusUpdateModel : BasePageModel
             await _emailSender.SendPackageAddressed(hash);
         }
 
-        if (status == LetterStatus.SPAKOWANE)
+        if (packages.Count > 0)
         {
-            var package1Size = GetPackageSize("package1Size");
-            var package2Size = GetPackageSize("package2Size");
-            var package3Size = GetPackageSize("package3Size");
-            var packages = new List<Gabaryt> { package1Size, package2Size, package3Size }.Where(p => p != Gabaryt.None);
             await _client.CreatePackages(Letter, packages);
         }
+
+        await UpdateSupportImages(hash);
 
         return RedirectToPage("./StatusUpdate", new { hash, message = "Status zaktualizowany pomyślnie" });
     }
 
-    private Gabaryt GetPackageSize(string parameterName)
+    private async Task UpdateSupportImages(string hash)
     {
-        return string.IsNullOrWhiteSpace(Request.Form[parameterName].ToString())
-            ? Gabaryt.None
-            : Enum.Parse<Gabaryt>(Request.Form[parameterName].ToString());
+        var newImages = SupportImages.Where(f => f.Length > 0).ToList();
+        if (newImages.Count == 0 && RemoveSupportImageIds.Count == 0)
+            return;
+
+        var data = Letter.Data;
+        data.SupportImageIds.RemoveAll(RemoveSupportImageIds.Contains);
+        if (newImages.Count > 0)
+        {
+            data.SupportImageIds.AddRange(await _blobClient.UploadPhotos(newImages));
+        }
+
+        await _client.UpdateLetterData(hash, data);
+    }
+
+    private List<Gabaryt> GetPackageSizes()
+    {
+        return Request.Form[nameof(PackageSizes)]
+            .Select(v => Enum.TryParse<Gabaryt>(v, out var size) ? size : Gabaryt.None)
+            .Where(p => p != Gabaryt.None)
+            .ToList();
     }
 }
