@@ -41,7 +41,7 @@ public class GoogleSheetsClient
 
     public async Task<List<Letter>> FetchLetters()
     {
-        var range = $"{_sheetName}!A:AD";
+        var range = $"{_sheetName}!A:AE";
         var request = _sheetsService.Spreadsheets.Values.Get(_spreadsheetId, range);
         var response = await request.ExecuteAsync();
 
@@ -211,6 +211,9 @@ public class GoogleSheetsClient
                 LossTime = GetCellOrEmptyString(row, 29)
             };
 
+            letter.Data = LetterData.Parse(GetCellOrEmptyString(row, 30));
+            letter.SupportImageUrls = letter.Data.SupportImageIds.Select(id => $"{_blobUrl}/{id}").ToList();
+
             return letter;
         }
         catch (Exception ex)
@@ -275,6 +278,20 @@ public class GoogleSheetsClient
         };
         var updateRequest = _sheetsService.Spreadsheets.Values.Update(valueRange, _spreadsheetId, range);
         updateRequest.ValueInputOption = UpdateRequest.ValueInputOptionEnum.USERENTERED;
+        await updateRequest.ExecuteAsync();
+    }
+
+    public async Task UpdateLetterData(string hash, LetterData data)
+    {
+        var rowNumber = await FindRowNumberAsync(hash);
+        var range = $"{_sheetName}!AE{rowNumber}:AE{rowNumber}";
+
+        var valueRange = new ValueRange
+        {
+            Values = new List<IList<object>> { new List<object> { data.ToJson() } }
+        };
+        var updateRequest = _sheetsService.Spreadsheets.Values.Update(valueRange, _spreadsheetId, range);
+        updateRequest.ValueInputOption = UpdateRequest.ValueInputOptionEnum.RAW;
         await updateRequest.ExecuteAsync();
     }
 

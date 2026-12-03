@@ -119,7 +119,7 @@ public class LegacyHandlerGuardsTests
         {
             ["hash"] = "synthetic-hash"
         });
-        var page = Setup(new StatusUpdateModel(Unreachable<GoogleSheetsClient>(), null!), context);
+        var page = Setup(new StatusUpdateModel(Unreachable<GoogleSheetsClient>(), null!, null!), context);
         Assert.IsInstanceOfType<BadRequestResult>(await page.OnPostSetStatusAsync());
     }
 }

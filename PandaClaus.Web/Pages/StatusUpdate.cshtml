@@ -30,7 +30,7 @@
             <span class="badge bg-success">@StatusHelper.GetStatusDescription(Model.Letter.Status)</span>
         </div>
 
-                    <form method="post">
+                    <form method="post" enctype="multipart/form-data">
                         <input type="hidden" name="hash" value="@Model.Letter.Hash" />
 
                         <div class="mb-4">
@@ -87,6 +87,30 @@
                                     </div>
                                 </div>
                             </template>
+                        </div>
+
+                        <h6 class="border-bottom pb-1 mb-2">Zdjęcia</h6>
+                        <div class="mb-4">
+                            @if (Model.Letter.Data.SupportImageIds.Count > 0)
+                            {
+                                <div class="row row-cols-3 g-2 mb-2">
+                                    @for (var i = 0; i < Model.Letter.Data.SupportImageIds.Count; i++)
+                                    {
+                                        var imageId = Model.Letter.Data.SupportImageIds[i];
+                                        var imageUrl = Model.Letter.SupportImageUrls[i];
+                                        <div class="col">
+                                            <a href="@imageUrl" target="_blank">
+                                                <img src="@(imageUrl)_thumbnail.jpg" class="img-fluid rounded" alt="Zdjęcie @(i + 1)" loading="lazy" />
+                                            </a>
+                                            <div class="form-check small">
+                                                <input class="form-check-input" type="checkbox" name="RemoveSupportImageIds" value="@imageId" id="remove-@i" />
+                                                <label class="form-check-label" for="remove-@i">Usuń</label>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            <input type="file" name="SupportImages" class="form-control form-control-sm" accept="image/*" multiple />
                         </div>
 
                         <div class="row row-cols-2 g-2">

@@ -7,6 +7,7 @@ public class StatusUpdateModel : BasePageModel
 {
     private readonly GoogleSheetsClient _client;
     private readonly EmailSender _emailSender;
+    private readonly BlobClient _blobClient;
 
     [BindProperty]
     public Letter Letter { get; set; }
@@ -14,10 +15,17 @@ public class StatusUpdateModel : BasePageModel
     [BindProperty]
     public List<Gabaryt> PackageSizes { get; set; } = new();
 
-    public StatusUpdateModel(GoogleSheetsClient client, EmailSender emailSender)
+    [BindProperty]
+    public List<IFormFile> SupportImages { get; set; } = new();
+
+    [BindProperty]
+    public List<string> RemoveSupportImageIds { get; set; } = new();
+
+    public StatusUpdateModel(GoogleSheetsClient client, EmailSender emailSender, BlobClient blobClient)
     {
         _emailSender = emailSender;
         _client = client;
+        _blobClient = blobClient;
     }
 
     public async Task<IActionResult> OnGetAsync()
@@ -88,7 +96,25 @@ public class StatusUpdateModel : BasePageModel
             await _client.CreatePackages(Letter, packages);
         }
 
+        await UpdateSupportImages(hash);
+
         return RedirectToPage("./StatusUpdate", new { hash, message = "Status zaktualizowany pomyślnie" });
+    }
+
+    private async Task UpdateSupportImages(string hash)
+    {
+        var newImages = SupportImages.Where(f => f.Length > 0).ToList();
+        if (newImages.Count == 0 && RemoveSupportImageIds.Count == 0)
+            return;
+
+        var data = Letter.Data;
+        data.SupportImageIds.RemoveAll(RemoveSupportImageIds.Contains);
+        if (newImages.Count > 0)
+        {
+            data.SupportImageIds.AddRange(await _blobClient.UploadPhotos(newImages));
+        }
+
+        await _client.UpdateLetterData(hash, data);
     }
 
     private List<Gabaryt> GetPackageSizes()

@@ -34,7 +34,7 @@ public class CombinedStatusTests
         {
             ["PackageSizes"] = new StringValues(["A", "", "None", "C"])
         });
-        var page = new StatusUpdateModel(null!, null!)
+        var page = new StatusUpdateModel(null!, null!, null!)
         {
             PageContext = new PageContext { HttpContext = context }
         };
