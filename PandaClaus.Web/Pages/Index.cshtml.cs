@@ -4,12 +4,10 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace PandaClaus.Web.Pages;
 public class IndexModel : BasePageModel
 {
-    private const string AdminParameter = "adminCode";
     private const string ActiveButton = "btn-primary";
     private const string InActiveButton = "btn-outline-primary";
 
     private readonly GoogleSheetsClient _client;
-    private readonly string _adminCode;
 
     public List<Letter> Letters { get; set; } = new();
     public string ButtonFiltersAll = "btn-primary";
@@ -26,20 +24,11 @@ public class IndexModel : BasePageModel
     public IndexModel(GoogleSheetsClient client, IConfiguration configuration)
     {
         _client = client;
-        _adminCode = configuration["AdminCode"]!;
     }
 
     public async Task<IActionResult> OnGetAsync()
     {
         Response.Headers.CacheControl = "private, no-store";
-        var isAdminFromQuery = !string.IsNullOrWhiteSpace(_adminCode) &&
-            Request.Query.ContainsKey(AdminParameter) && Request.Query[AdminParameter] == _adminCode;
-        if (isAdminFromQuery)
-        {
-            Request.HttpContext.Session.SetString("IsAdmin", "true");
-        }
-
-        Request.HttpContext.Session.SetString("IsAdmin", IsAdmin ? "true" : "false");
 
         var result = (await _client.FetchLetters()).Where(l => !l.IsDeleted).ToList();
         var filter = Request.Query["filter"].ToString();
