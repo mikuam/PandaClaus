@@ -206,14 +206,11 @@ public class AdminModel : BasePageModel
 
     private async Task<IActionResult> GenerateFileAndUpdateStatus(IEnumerable<Letter> letters)
     {
-        var packages = (await _client.FetchPackages()).Where(p => letters.Any(l => p.BelongsTo(l)));
-
-        var alreadySentPackages = packages.Where(p => p.DateExported != null).ToList();
-        var packagesToExport = packages.Where(p => p.DateExported == null).ToList();
+        var packagesToExport = (await _client.FetchPackages()).Where(p => letters.Any(l => p.BelongsTo(l))).ToList();
 
         if (!packagesToExport.Any())
         {
-            TempData["ErrorMessage"] = "Brak paczek do wyeksportowania. Wszystkie wybrane paczki zostały już wcześniej wyeksportowane.";
+            TempData["ErrorMessage"] = "Brak paczek do wyeksportowania.";
             return RedirectToPage("./Admin");
         }
 
@@ -242,19 +239,6 @@ public class AdminModel : BasePageModel
         var fileName = $"letters_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
         var tempPath = Path.Combine(Path.GetTempPath(), fileName);
         await System.IO.File.WriteAllTextAsync(tempPath, csvExport);
-
-        // Inform user about already exported packages
-        if (alreadySentPackages.Any())
-        {
-            var excludedLetterNumbers = alreadySentPackages
-                .Select(p => p.LetterNumber)
-                .Distinct()
-                .OrderBy(n => n);
-            
-            TempData["WarningMessage"] = $"Uwaga: {alreadySentPackages.Count} paczek zostało pominiętych, " +
-                                         $"ponieważ były już wcześniej wyeksportowane. " +
-                                         $"Numery listów: {string.Join(", ", excludedLetterNumbers)}";
-        }
 
         var exportedCount = packagesToExport.Count;
         TempData["SuccessMessage"] = $"Pomyślnie wyeksportowano {exportedCount} paczek. Data eksportu: {exportDate:yyyy-MM-dd HH:mm:ss}";

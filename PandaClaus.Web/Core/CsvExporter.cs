@@ -20,7 +20,7 @@ public class CsvExporter : ICsvExporter
         {
             foreach (var package in packages)
             {
-                csv.AppendLine($"{letter.Email};{letter.PhoneNumber};{package.Size};{letter.PaczkomatCode};{package.PackageId};0;0;{letter.ParentName} {letter.ParentSurname};;{GetStreetWithNumber(letter)};{letter.PostalCode};{letter.City};{GetDeliveryType(package.Size)};NIE");
+                csv.AppendLine($"{letter.Email};{letter.PhoneNumber};{package.Size};;{package.PackageId};0;0;{letter.ParentName} {letter.ParentSurname};;{GetStreetWithNumber(letter)};{letter.PostalCode};{letter.City};kurier;NIE");
             }
         }
 
