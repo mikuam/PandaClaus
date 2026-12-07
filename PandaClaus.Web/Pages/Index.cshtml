@@ -5,6 +5,10 @@
     ViewData["Title"] = "Panda Claus - Listy";
 }
 
+@section HeaderJS {
+    <link rel="stylesheet" href="~/css/season-thanks.css" asp-append-version="true" />
+}
+
 <!-- List Start -->
 <div class="container-xxl py-5">
     <div class="container">
@@ -34,18 +38,18 @@
                         <p class="mb-0 d-none" id="countdown-message"></p>
                     </div>
                 </div>
-                <div class="text-start mx-auto mb-5 wow slideInLeft" data-wow-delay="0.1s">
-                    <p>Drogi Pomocniku Panda Claus’a,</p>
-                    <p>Oto przed Tobą listy dzieci, które przeżywają stratę mamy, taty, brata, siostry lub opiekuna prawnego. To właśnie te dzieci czekają na spełnienie swoich marzeń. Wierzymy, że dzięki Tobie się one spełnią. Twój prezent będzie niósł im radość w tym wyjątkowym czasie.</p>
-                    <p><b>Jak przebiega akcja i jak możesz pomóc?</b></p>
-                    <ol>
-                        <li><b>Wybierz list</b> – możesz wybrać jeden lub kilka listów, a następnie spełnić dziecięce marzenie! Po kliknięciu zobaczysz krótki opis od rodziców dziecka oraz formularz rezerwacji. Kiedy go wypełnisz, otrzymasz na maila wszystkie techniczne informacje.</li>
-                        <li><b>Kup prezent</b> – w liście każde dziecko podało swoje imię, wiek oraz wymarzony prezent, którego wartość nie powinna przekraczać 300 zł (oczywiście, to do Ciebie należy decyzja, ile pieniędzy przeznaczysz na prezent).</li>
-                        <li><b>Dostarcz paczkę do Panda Claus’a</b> – wybrany przez Ciebie prezent należy dostarczyć najpóźniej do dnia 27 listopada 2026 roku. Pamiętaj, aby prezent zmieścił się do <b>Paczkomatu InPost</b>. Szczegółowe informacje dotyczące wysyłki lub dostarczenia prezentów wyślemy do Ciebie e-mailem.</li>
-                    </ol>
-                    <p>Dodatkowe informacje znajdziesz na stronie <a asp-area="" asp-page="/SzczegolyAkcji">Szczegóły akcji</a>.</p>
-                    <p><b>Partnerzy akcji:</b></p>
-                </div>
+                <section class="season-note text-start mb-4" aria-labelledby="season-thanks">
+                    <div class="season-thanks">
+                        <h1 id="season-thanks">Dziękujemy za każdy prezent!</h1>
+                        <p>Przygotowaliście prezenty, o których dzieci marzyły, i pomogliście spełnić ich świąteczne życzenia.</p>
+                    </div>
+                    <div class="season-delivery">
+                        <h2>Paczki są w drodze!</h2>
+                        <p>W tym roku InPost pomaga Pandowemu Mikołajowi dostarczyć prezenty do dzieci.</p>
+                        <p class="season-closed">Rezerwacje listów są już zamknięte.</p>
+                    </div>
+                </section>
+                <p><b>Partnerzy akcji:</b></p>
                 <div style="text-align: center;">
                     <img src="~/img/inpost_logo.png" class="m-3 m-lg-5" alt="InPost logo" height="70" style="max-width: calc(100% - 2rem); object-fit: contain;" />
                     <img src="~/img/dudacars_logo.svg" class="m-3 m-lg-5" alt="Duda Cars logo" height="70" />
